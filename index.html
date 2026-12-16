@@ -126,6 +126,7 @@
   }
   .tour-video,
   .tour-poster,
+  .swap-freeze,
   .lighting-still {
     position: absolute;
     inset: 0;
@@ -137,12 +138,51 @@
     pointer-events: none;
   }
   .tour-video { z-index: 1; }
+  .swap-freeze {
+    z-index: 2;
+    opacity: 0;
+  }
+  .swap-freeze.is-active { opacity: 1; }
   .tour-poster {
     z-index: 2;
     opacity: 1;
     transition: opacity 0.25s ease;
   }
   .tour-poster.is-ready { opacity: 0; }
+
+  .tour-loader {
+    position: absolute;
+    left: 50%;
+    bottom: calc(22px + env(safe-area-inset-bottom));
+    transform: translateX(-50%);
+    z-index: 14;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 14px;
+    border-radius: 999px;
+    background: rgba(10, 12, 16, 0.82);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    font-size: 12.5px;
+    font-weight: 600;
+    color: rgba(250, 250, 250, 0.92);
+    white-space: nowrap;
+    pointer-events: none;
+    transition: opacity 0.28s ease, transform 0.28s ease;
+  }
+  .tour-loader.is-done {
+    opacity: 0;
+    transform: translate(-50%, 10px);
+  }
+  .tour-loader-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--cyan-bright);
+    box-shadow: 0 0 8px var(--cyan);
+  }
 
   .lighting-still {
     z-index: 3;
@@ -784,16 +824,23 @@
           id="tour-video"
           class="tour-video"
           src="smartworld-tour-v6-scrub.mp4"
+          autoplay
           muted
           playsinline
+          webkit-playsinline
           preload="auto"
           aria-label="Continuous 43-second Smart World home tour"
         ></video>
+        <canvas id="swap-freeze" class="swap-freeze" aria-hidden="true"></canvas>
         <img id="tour-poster" class="tour-poster" src="poster.jpg" alt="Smart World front of house at twilight" />
         <img id="still-switch" class="lighting-still" src="stills/A-r0526-ambient.webp" alt="" aria-hidden="true" />
         <img id="still-pool" class="lighting-still" src="stills/B-r1030-ambient.webp" alt="" aria-hidden="true" />
         <div class="scrim" aria-hidden="true"></div>
         <div class="finale-vignette" id="finale-vignette" aria-hidden="true"></div>
+        <div class="tour-loader" id="tour-loader" aria-live="polite">
+          <span class="tour-loader-dot" aria-hidden="true"></span>
+          <span id="tour-loader-text">Loading tour…</span>
+        </div>
 
         <!-- Exact 1:1 wall-switch tap targets synced to switch-targets.json -->
         <div class="media-overlay" id="media-overlay" role="group" aria-label="Wall switch lighting modes">
@@ -975,7 +1022,10 @@
   const stage = document.getElementById('stage');
   const cinemaFrame = document.getElementById('cinema-frame');
   const video = document.getElementById('tour-video');
+  const swapFreeze = document.getElementById('swap-freeze');
   const poster = document.getElementById('tour-poster');
+  const tourLoader = document.getElementById('tour-loader');
+  const tourLoaderText = document.getElementById('tour-loader-text');
   const stillSwitch = document.getElementById('still-switch');
   const stillPool = document.getElementById('still-pool');
   const finaleVignette = document.getElementById('finale-vignette');
@@ -1044,37 +1094,170 @@
     });
   }
 
-  // Keep poster visible only until video decodes first frame (prevents flicker during scrubbing)
-  let videoReady = false;
-  function markVideoReady() {
-    if (videoReady) return;
-    videoReady = true;
-    poster.classList.add('is-ready');
-    applyVideoSeek(targetTime, true);
-  }
-  video.addEventListener('loadeddata', markVideoReady, { once: true });
-  video.addEventListener('canplay', markVideoReady, { once: true });
-  if (video.readyState >= 2) markVideoReady();
+  // Mobile / iOS-safe video priming, background blob caching, and stall-proof scrubbing
+  const VIDEO_SRC = 'smartworld-tour-v6-scrub.mp4';
+  video.muted = true;
+  video.playsInline = true;
+  video.setAttribute('playsinline', '');
+  video.setAttribute('webkit-playsinline', '');
 
-  // Chase-the-latest-target video scrubbing (never skips updates while seeking)
+  let videoReady = false;
+  let videoUnlocked = false;
+  let blobReady = false;
   let targetTime = 0;
   let lastDesiredTime = -1;
-  function applyVideoSeek(sec, force = false) {
-    targetTime = Math.max(0, Math.min(POOL_TIME, sec));
-    if (!videoReady && video.readyState < 1) return;
-    if (video.seeking) return;
+  let seekStartedAt = 0;
+  let seekRaf = 0;
+
+  function markVideoReady() {
+    if (!videoReady) {
+      videoReady = true;
+      poster.classList.add('is-ready');
+      tourLoader.classList.add('is-done');
+    }
+    swapFreeze.classList.remove('is-active');
+    if (!video.paused) {
+      try { video.pause(); } catch (_) {}
+    }
+    applyVideoSeek(targetTime, true);
+  }
+
+  function primeVideoPlayback() {
+    if (videoUnlocked) return;
+    const p = video.play();
+    if (p && typeof p.then === 'function') {
+      p.then(() => {
+        videoUnlocked = true;
+        try { video.pause(); } catch (_) {}
+        if (video.readyState >= 2) markVideoReady();
+        else applyVideoSeek(targetTime, true);
+      }).catch(() => {});
+    }
+  }
+
+  // Prime immediately (for autoplay-allowed browsers) and on first gesture (for iOS Low Power Mode / WhatsApp WebView)
+  primeVideoPlayback();
+  const unlockOnce = () => {
+    primeVideoPlayback();
+    if (videoUnlocked) {
+      window.removeEventListener('touchstart', unlockOnce);
+      window.removeEventListener('pointerdown', unlockOnce);
+      window.removeEventListener('wheel', unlockOnce);
+      window.removeEventListener('scroll', unlockOnce);
+    }
+  };
+  window.addEventListener('touchstart', unlockOnce, { passive: true });
+  window.addEventListener('pointerdown', unlockOnce, { passive: true });
+  window.addEventListener('wheel', unlockOnce, { passive: true });
+  window.addEventListener('scroll', unlockOnce, { passive: true });
+
+  video.addEventListener('playing', () => {
+    videoUnlocked = true;
+    try { video.pause(); } catch (_) {}
+    markVideoReady();
+  });
+  video.addEventListener('loadedmetadata', () => {
+    applyVideoSeek(targetTime, true);
+  });
+  video.addEventListener('loadeddata', markVideoReady);
+  video.addEventListener('canplay', markVideoReady);
+  if (video.readyState >= 2) markVideoReady();
+
+  // Chase-the-latest-target video scrubbing with rAF throttling + stuck-seek watchdog
+  function performSeek(force = false) {
+    seekRaf = 0;
+    if (video.readyState < 1) return;
+    const now = performance.now();
+    if (video.seeking && !force && (now - seekStartedAt) < 350) return;
     if (force || Math.abs(video.currentTime - targetTime) > 0.015) {
       lastDesiredTime = targetTime;
+      seekStartedAt = now;
       try {
         video.currentTime = targetTime;
       } catch (_) {}
     }
   }
+
+  function applyVideoSeek(sec, force = false) {
+    targetTime = Math.max(0, Math.min(POOL_TIME, sec));
+    if (video.readyState < 1) return;
+    if (force) {
+      performSeek(true);
+      return;
+    }
+    if (!seekRaf) {
+      seekRaf = requestAnimationFrame(() => performSeek(false));
+    }
+  }
+
   video.addEventListener('seeked', () => {
-    if (Math.abs(video.currentTime - targetTime) > 0.02 && Math.abs(lastDesiredTime - targetTime) > 0.005) {
-      applyVideoSeek(targetTime);
+    if (!videoReady && video.readyState >= 2) markVideoReady();
+    if (swapFreeze.classList.contains('is-active')) {
+      swapFreeze.classList.remove('is-active');
+    }
+    if (Math.abs(video.currentTime - targetTime) > 0.025 && Math.abs(lastDesiredTime - targetTime) > 0.005) {
+      applyVideoSeek(targetTime, true);
     }
   });
+
+  // Prefetch the compact 11 MB tour into a local Blob URL so every scroll frame scrubs from RAM with zero network stalls
+  if (typeof fetch === 'function' && window.URL && typeof URL.createObjectURL === 'function') {
+    fetch(VIDEO_SRC)
+      .then(async res => {
+        if (!res.ok) throw new Error('video fetch failed');
+        const total = Number(res.headers.get('content-length')) || 0;
+        if (!res.body || !total) {
+          return res.blob();
+        }
+        const reader = res.body.getReader();
+        const chunks = [];
+        let received = 0;
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          chunks.push(value);
+          received += value.byteLength;
+          if (!videoReady) {
+            const pct = Math.min(99, Math.round((received / total) * 100));
+            tourLoaderText.textContent = `Loading tour… ${pct}%`;
+          }
+        }
+        return new Blob(chunks, { type: 'video/mp4' });
+      })
+      .then(blob => {
+        const blobUrl = URL.createObjectURL(blob);
+        blobReady = true;
+        // Freeze the current frame onto the canvas so swapping src to RAM is completely seamless
+        if (videoReady && video.videoWidth > 0 && video.videoHeight > 0) {
+          try {
+            swapFreeze.width = video.videoWidth;
+            swapFreeze.height = video.videoHeight;
+            const ctx = swapFreeze.getContext('2d');
+            if (ctx) {
+              ctx.drawImage(video, 0, 0, swapFreeze.width, swapFreeze.height);
+              swapFreeze.classList.add('is-active');
+            }
+          } catch (_) {}
+        }
+        const onBlobMeta = () => {
+          video.removeEventListener('loadedmetadata', onBlobMeta);
+          try { video.pause(); } catch (_) {}
+          applyVideoSeek(targetTime, true);
+          if (video.readyState >= 2) {
+            markVideoReady();
+            setTimeout(() => swapFreeze.classList.remove('is-active'), 80);
+          }
+        };
+        video.removeAttribute('autoplay');
+        video.autoplay = false;
+        video.addEventListener('loadedmetadata', onBlobMeta);
+        video.src = blobUrl;
+        video.load();
+      })
+      .catch(() => {
+        // Direct streaming fallback continues working automatically
+      });
+  }
 
   // Piecewise scroll mapping:
   // 0.00 -> 0.44: 0.00s -> 21.917s (Frame 526)
@@ -1305,6 +1488,7 @@
         videoTime: video.currentTime,
         targetTime,
         videoReady,
+        blobReady,
         activeStop,
         switchMode,
         rearMode

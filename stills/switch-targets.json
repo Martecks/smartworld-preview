@@ -1,0 +1,67 @@
+{
+  "frame": 526,
+  "fps": 24,
+  "image": [
+    720,
+    1280
+  ],
+  "coordinates": "Fractions of the complete portrait image from the top left",
+  "keys": {
+    "ambient": {
+      "center": [
+        0.468904,
+        0.427382
+      ],
+      "top_left": [
+        0.379311,
+        0.403953
+      ],
+      "bottom_right": [
+        0.558322,
+        0.450792
+      ]
+    },
+    "bright": {
+      "center": [
+        0.469085,
+        0.476108
+      ],
+      "top_left": [
+        0.380018,
+        0.452973
+      ],
+      "bottom_right": [
+        0.55798,
+        0.499251
+      ]
+    },
+    "eco": {
+      "center": [
+        0.469265,
+        0.524268
+      ],
+      "top_left": [
+        0.380717,
+        0.501393
+      ],
+      "bottom_right": [
+        0.557642,
+        0.547162
+      ]
+    },
+    "off": {
+      "center": [
+        0.469442,
+        0.571871
+      ],
+      "top_left": [
+        0.381408,
+        0.54924
+      ],
+      "bottom_right": [
+        0.557308,
+        0.594521
+      ]
+    }
+  }
+}

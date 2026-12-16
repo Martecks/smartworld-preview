@@ -1,0 +1,1320 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="theme-color" content="#050608" />
+<title>Smart World — Smart Homes in Karachi</title>
+<meta name="description" content="Come home to smart living. Interactive tour of Smart World home automation: lighting, curtains, security, AC, geyser, water pump, and pool control." />
+<meta property="og:type" content="website" />
+<meta property="og:title" content="Smart World — Come home to smart living." />
+<meta property="og:description" content="Lighting, security, climate, geyser, water pump, and pool automation designed for modern homes." />
+<meta name="twitter:card" content="summary" />
+<link rel="icon" href="logo.svg" type="image/svg+xml" />
+<style>
+  :root {
+    --bg: #050608;
+    --surface: rgba(11, 14, 19, 0.86);
+    --surface-solid: #0c1016;
+    --line: rgba(255, 255, 255, 0.14);
+    --ink: #fafafa;
+    --muted: #aeb8c5;
+    --cyan: #00b0f0;
+    --cyan-bright: #38c6ff;
+    --cyan-soft: rgba(0, 176, 240, 0.16);
+    --warm-glow: #e9c996;
+    --font: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--font);
+    -webkit-font-smoothing: antialiased;
+    scroll-behavior: smooth;
+  }
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    overflow-x: clip;
+  }
+  button, input, textarea { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+
+  /* Minimal clean top header */
+  .site-header {
+    position: fixed;
+    top: 0; left: 0; right: 0;
+    z-index: 40;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: calc(14px + env(safe-area-inset-top)) 24px 14px;
+    background: linear-gradient(to bottom, rgba(5, 6, 8, 0.82), rgba(5, 6, 8, 0));
+    pointer-events: none;
+  }
+  .site-header a, .site-header button { pointer-events: auto; }
+  .brand img { height: 24px; width: auto; display: block; }
+  .header-right {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    border: 1px solid var(--line);
+    background: rgba(10, 13, 18, 0.72);
+    color: var(--ink);
+    padding: 9px 16px;
+    border-radius: 999px;
+    font-size: 13.5px;
+    font-weight: 600;
+    text-decoration: none;
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    transition: background 0.18s ease, border-color 0.18s ease, transform 0.18s ease;
+    white-space: nowrap;
+  }
+  .btn:hover { background: rgba(255, 255, 255, 0.14); border-color: rgba(255, 255, 255, 0.28); }
+  .btn.primary {
+    background: var(--cyan);
+    color: #02121a;
+    border-color: var(--cyan);
+    font-weight: 700;
+  }
+  .btn.primary:hover { background: var(--cyan-bright); border-color: var(--cyan-bright); }
+  .btn:focus-visible,
+  .switch-hotspot:focus-visible,
+  .compact-mode-btn:focus-visible {
+    outline: 2px solid var(--cyan-bright);
+    outline-offset: 2px;
+  }
+
+  /* Scroll runway for the 43-second continuous tour */
+  .scroll-track {
+    position: relative;
+    height: 1150vh;
+    background: var(--bg);
+  }
+  .stage {
+    position: sticky;
+    top: 0;
+    height: 100vh;
+    height: 100dvh;
+    width: 100%;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--bg);
+  }
+
+  /* Portrait 9:16 cinema frame — natural aspect ratio on desktop, full-bleed on phone */
+  .cinema-frame {
+    position: relative;
+    z-index: 2;
+    aspect-ratio: 9 / 16;
+    height: min(100vh, 100dvh);
+    max-width: 100vw;
+    overflow: hidden;
+    background: #07090d;
+    box-shadow: 0 0 90px rgba(0, 0, 0, 0.92);
+  }
+  .tour-video,
+  .tour-poster,
+  .lighting-still {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    user-select: none;
+    -webkit-user-drag: none;
+    pointer-events: none;
+  }
+  .tour-video { z-index: 1; }
+  .tour-poster {
+    z-index: 2;
+    opacity: 1;
+    transition: opacity 0.25s ease;
+  }
+  .tour-poster.is-ready { opacity: 0; }
+
+  .lighting-still {
+    z-index: 3;
+    opacity: 0;
+    transition: opacity 0.32s ease;
+  }
+
+  /* Subtle top/bottom legibility gradient */
+  .scrim {
+    position: absolute;
+    inset: 0;
+    z-index: 4;
+    pointer-events: none;
+    background: linear-gradient(
+      to bottom,
+      rgba(5, 6, 8, 0.44) 0%,
+      rgba(5, 6, 8, 0) 22%,
+      rgba(5, 6, 8, 0) 76%,
+      rgba(5, 6, 8, 0.52) 100%
+    );
+  }
+
+  /* Rear-house finale subtle outer-edge darkening/fade so copy & compact switch read cleanly */
+  .finale-vignette {
+    position: absolute;
+    inset: 0;
+    z-index: 5;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.42s ease;
+    background:
+      radial-gradient(ellipse 76% 62% at 50% 48%, rgba(5, 6, 8, 0) 44%, rgba(5, 6, 8, 0.56) 100%),
+      linear-gradient(
+        to bottom,
+        rgba(5, 6, 8, 0.62) 0%,
+        rgba(5, 6, 8, 0.16) 24%,
+        rgba(5, 6, 8, 0) 44%,
+        rgba(5, 6, 8, 0.08) 68%,
+        rgba(5, 6, 8, 0.78) 100%
+      );
+  }
+  .finale-vignette.is-visible { opacity: 1; }
+
+  /* Exact 720x1280 media-matched overlay for wall switch tap zones */
+  .media-overlay {
+    position: absolute;
+    z-index: 8;
+    pointer-events: none;
+    /* left, top, width, height set dynamically by JS to match object-fit: cover media rect */
+  }
+  .switch-hotspot {
+    position: absolute;
+    appearance: none;
+    background: transparent;
+    border: 1.5px solid transparent;
+    border-radius: 5px;
+    padding: 0;
+    pointer-events: none;
+    transition: border-color 0.18s ease, background 0.18s ease, box-shadow 0.18s ease;
+  }
+  .media-overlay.is-active .switch-hotspot {
+    pointer-events: auto;
+  }
+  .media-overlay.is-active .switch-hotspot:hover {
+    border-color: rgba(255, 255, 255, 0.34);
+    background: rgba(255, 255, 255, 0.06);
+  }
+  .media-overlay.is-active .switch-hotspot[aria-pressed="true"] {
+    border-color: rgba(233, 201, 150, 0.42);
+    box-shadow: 0 0 12px rgba(233, 201, 150, 0.16);
+  }
+  .sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+  }
+
+  /* Subtle floating hint at the wall switch stop */
+  .switch-prompt {
+    position: absolute;
+    left: 50%;
+    bottom: calc(22px + env(safe-area-inset-bottom));
+    transform: translateX(-50%);
+    z-index: 12;
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 14px;
+    border-radius: 999px;
+    background: rgba(10, 12, 16, 0.78);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    font-size: 12.5px;
+    font-weight: 500;
+    color: rgba(250, 250, 250, 0.9);
+    white-space: nowrap;
+    pointer-events: none;
+    transition: opacity 0.28s ease, transform 0.28s ease;
+  }
+  .switch-prompt strong {
+    color: var(--warm-glow);
+    font-weight: 700;
+  }
+  .switch-prompt.is-hidden {
+    opacity: 0;
+    transform: translate(-50%, 10px);
+  }
+
+  /* On-product pulsing marker locked to exact 720x1280 coordinates */
+  .product-marker {
+    position: absolute;
+    width: 18px;
+    height: 18px;
+    transform: translate(-50%, -50%);
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.28s ease, left 0.35s ease, top 0.35s ease;
+  }
+  .product-marker.is-visible { opacity: 1; }
+  .product-marker .dot {
+    position: absolute;
+    inset: 3px;
+    border-radius: 50%;
+    background: var(--cyan-bright);
+    border: 2px solid #ffffff;
+    box-shadow: 0 0 14px rgba(56, 198, 255, 0.9);
+  }
+  .product-marker .ring {
+    position: absolute;
+    inset: -7px;
+    border-radius: 50%;
+    border: 1.5px solid rgba(56, 198, 255, 0.72);
+    animation: markerPulse 2.1s cubic-bezier(0.22, 0.61, 0.36, 1) infinite;
+  }
+  @keyframes markerPulse {
+    0%   { transform: scale(0.55); opacity: 0.95; }
+    100% { transform: scale(1.75); opacity: 0; }
+  }
+
+  /* Hero & Finale typography */
+  .hero-caption {
+    position: absolute;
+    z-index: 12;
+    left: 50%;
+    transform: translateX(-50%);
+    width: min(410px, calc(100vw - 36px));
+    padding: 0 16px;
+    top: clamp(74px, 9.5vh, 110px);
+    text-align: left;
+    pointer-events: none;
+    transition: opacity 0.32s ease, transform 0.32s ease;
+  }
+  .finale-caption {
+    position: absolute;
+    z-index: 12;
+    left: 50%;
+    transform: translateX(-50%);
+    width: min(400px, calc(100vw - 36px));
+    top: clamp(64px, 8vh, 92px);
+    text-align: center;
+    pointer-events: auto;
+    transition: opacity 0.32s ease, transform 0.32s ease;
+  }
+  .hero-caption::before, .finale-caption::before {
+    content: "";
+    position: absolute;
+    inset: -28px -24px;
+    z-index: -1;
+    pointer-events: none;
+    background: radial-gradient(closest-side, rgba(0, 0, 0, 0.5), rgba(0, 0, 0, 0.2) 60%, rgba(0, 0, 0, 0));
+  }
+  .hero-caption h1 {
+    font-size: clamp(38px, 5vw, 52px);
+    line-height: 1.03;
+    font-weight: 800;
+    letter-spacing: -0.032em;
+    color: var(--ink);
+    text-shadow: 0 2px 24px rgba(0, 0, 0, 0.76);
+  }
+  .finale-caption h2 {
+    font-size: clamp(30px, 4.4vw, 42px);
+    line-height: 1.06;
+    font-weight: 800;
+    letter-spacing: -0.03em;
+    color: var(--ink);
+    text-shadow: 0 2px 22px rgba(0, 0, 0, 0.72);
+  }
+  .hero-caption h1 span, .finale-caption h2 span {
+    color: var(--cyan-bright);
+    white-space: nowrap;
+  }
+  .hero-caption p {
+    margin: 12px 0 0;
+    font-size: clamp(14.5px, 1.4vw, 16.5px);
+    font-weight: 500;
+    line-height: 1.42;
+    color: rgba(250, 250, 250, 0.88);
+    max-width: 30ch;
+    text-shadow: 0 2px 14px rgba(0, 0, 0, 0.82);
+  }
+  .finale-caption p {
+    margin: 10px auto 0;
+    font-size: clamp(14px, 1.35vw, 16px);
+    font-weight: 500;
+    line-height: 1.4;
+    color: rgba(250, 250, 250, 0.88);
+    max-width: 32ch;
+    text-shadow: 0 2px 14px rgba(0, 0, 0, 0.82);
+  }
+  .is-hidden {
+    opacity: 0 !important;
+    pointer-events: none !important;
+    transform: translate(-50%, 12px) !important;
+  }
+
+  /* Mid-tour Solution Callout — frosted dark card for clear focus over bright rooms */
+  .solution-callout {
+    position: absolute;
+    z-index: 12;
+    left: clamp(24px, 4vw, 64px);
+    top: 50%;
+    transform: translateY(-50%);
+    width: min(330px, calc(50vw - 29vh - 36px));
+    min-width: 228px;
+    padding: 16px 18px;
+    border-radius: 18px;
+    background: rgba(8, 11, 16, 0.82);
+    border: 1px solid rgba(56, 198, 255, 0.24);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    box-shadow: 0 18px 44px rgba(0, 0, 0, 0.62);
+    pointer-events: none;
+    transition: opacity 0.3s ease, transform 0.3s ease;
+  }
+  .solution-callout.hidden-card {
+    opacity: 0;
+    transform: translateY(calc(-50% + 14px));
+  }
+  .solution-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--cyan-bright);
+    margin-bottom: 6px;
+  }
+  .solution-tag::before {
+    content: "";
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--cyan-bright);
+    box-shadow: 0 0 8px var(--cyan);
+  }
+  .solution-title {
+    font-size: clamp(22px, 2.2vw, 30px);
+    font-weight: 800;
+    line-height: 1.1;
+    letter-spacing: -0.025em;
+    color: var(--ink);
+  }
+  .solution-title span { color: var(--cyan-bright); }
+  .solution-copy {
+    margin-top: 8px;
+    font-size: clamp(13.5px, 1.15vw, 15px);
+    font-weight: 500;
+    line-height: 1.45;
+    color: rgba(250, 250, 250, 0.84);
+  }
+
+  /* Compact Rear-House Finale 4-Mode Switch (styled like the dark physical switch) */
+  .rear-switch {
+    position: absolute;
+    left: 50%;
+    bottom: calc(20px + env(safe-area-inset-bottom));
+    transform: translateX(-50%);
+    z-index: 16;
+    width: min(344px, calc(100% - 28px));
+    padding: 12px 14px;
+    border-radius: 16px;
+    background: rgba(14, 15, 18, 0.86);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    box-shadow: 0 18px 44px rgba(0, 0, 0, 0.7);
+    transition: opacity 0.32s ease, transform 0.32s ease, visibility 0.32s ease;
+  }
+  .rear-switch.is-hidden-dock {
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transform: translate(-50%, 16px);
+  }
+  .rear-switch-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 9px;
+    font-size: 11.5px;
+    color: var(--muted);
+    letter-spacing: 0.02em;
+  }
+  .rear-switch-head strong {
+    color: var(--ink);
+    font-size: 12.5px;
+    font-weight: 700;
+  }
+  .rear-switch-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 6px;
+  }
+  .compact-mode-btn {
+    position: relative;
+    appearance: none;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    background: rgba(255, 255, 255, 0.05);
+    color: rgba(250, 250, 250, 0.82);
+    padding: 9px 4px;
+    border-radius: 10px;
+    font-size: 12.5px;
+    font-weight: 600;
+    transition: background 0.18s ease, border-color 0.18s ease, color 0.18s ease, box-shadow 0.18s ease;
+  }
+  .compact-mode-btn:hover {
+    background: rgba(255, 255, 255, 0.11);
+    color: var(--ink);
+  }
+  .compact-mode-btn[aria-pressed="true"] {
+    background: rgba(233, 201, 150, 0.18);
+    border-color: rgba(233, 201, 150, 0.65);
+    color: #fff6e6;
+    box-shadow: inset 0 0 12px rgba(233, 201, 150, 0.2), 0 0 14px rgba(233, 201, 150, 0.16);
+  }
+  .compact-mode-btn[aria-pressed="true"]::before {
+    content: "";
+    position: absolute;
+    left: 50%;
+    bottom: 3px;
+    transform: translateX(-50%);
+    width: 14px;
+    height: 2px;
+    border-radius: 99px;
+    background: var(--warm-glow);
+  }
+  .rear-switch-note {
+    margin-top: 8px;
+    font-size: 11.5px;
+    line-height: 1.38;
+    color: var(--muted);
+    text-align: center;
+  }
+  .rear-switch-note strong {
+    color: var(--ink);
+    font-weight: 600;
+  }
+  .rear-devices {
+    margin-top: 9px;
+    padding-top: 9px;
+    border-top: 1px solid rgba(255, 255, 255, 0.09);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+  .rear-devices::-webkit-scrollbar { display: none; }
+  .dev-chip {
+    appearance: none;
+    flex-shrink: 0;
+    border: 1px solid rgba(255, 255, 255, 0.13);
+    background: rgba(255, 255, 255, 0.05);
+    color: var(--ink);
+    padding: 5px 9px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 500;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    transition: background 0.16s ease, border-color 0.16s ease;
+  }
+  .dev-chip span { color: var(--muted); }
+  .dev-chip[aria-pressed="true"] {
+    border-color: rgba(56, 198, 255, 0.48);
+    background: rgba(0, 176, 240, 0.16);
+  }
+  .dev-chip[aria-pressed="true"] span {
+    color: var(--cyan-bright);
+    font-weight: 700;
+  }
+
+  /* Razor-thin bottom tour progress line */
+  .progress-hairline {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 3px;
+    z-index: 32;
+    background: rgba(255, 255, 255, 0.08);
+    pointer-events: none;
+  }
+  .progress-fill {
+    height: 100%;
+    width: 0%;
+    background: linear-gradient(90deg, var(--cyan), var(--cyan-bright));
+    box-shadow: 0 0 12px rgba(0, 176, 240, 0.65);
+  }
+
+  /* Inline Contact Form Section right below the scroll tour */
+  .contact-section {
+    position: relative;
+    z-index: 20;
+    min-height: 100vh;
+    background: radial-gradient(circle at 50% 0%, rgba(0, 176, 240, 0.09), transparent 52%), var(--bg);
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+    padding: clamp(82px, 10vh, 120px) 20px clamp(64px, 10vh, 100px);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 18px;
+  }
+  .savings-banner {
+    width: min(680px, 100%);
+    background: linear-gradient(135deg, rgba(0, 176, 240, 0.12), rgba(11, 15, 22, 0.94) 62%);
+    border: 1px solid rgba(56, 198, 255, 0.28);
+    border-radius: 20px;
+    padding: 18px 22px;
+    box-shadow: 0 18px 48px rgba(0, 0, 0, 0.52);
+  }
+  .savings-top {
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .savings-stat {
+    font-size: clamp(24px, 4vw, 32px);
+    font-weight: 800;
+    letter-spacing: -0.03em;
+    color: var(--cyan-bright);
+    white-space: nowrap;
+  }
+  .savings-text {
+    font-size: 14.5px;
+    line-height: 1.45;
+    color: rgba(250, 250, 250, 0.9);
+    font-weight: 500;
+  }
+  .savings-footnote {
+    margin-top: 8px;
+    font-size: 11px;
+    line-height: 1.42;
+    color: rgba(174, 184, 197, 0.78);
+  }
+  .contact-card {
+    width: min(680px, 100%);
+    background: rgba(11, 15, 22, 0.94);
+    border: 1px solid rgba(56, 198, 255, 0.22);
+    border-radius: 24px;
+    padding: clamp(24px, 4vw, 44px);
+    box-shadow: 0 28px 80px rgba(0, 0, 0, 0.72);
+  }
+  .contact-card h2 {
+    font-size: clamp(28px, 4.4vw, 42px);
+    font-weight: 800;
+    line-height: 1.08;
+    letter-spacing: -0.028em;
+    margin-bottom: 10px;
+  }
+  .contact-card h2 span { color: var(--cyan-bright); }
+  .cta-sub {
+    margin: 0 0 24px;
+    color: var(--muted);
+    line-height: 1.5;
+    font-size: 15px;
+    max-width: 48ch;
+  }
+  .cta-group-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 12px;
+    font-size: 14px;
+    font-weight: 700;
+  }
+  .select-all {
+    border: 0;
+    background: transparent;
+    color: var(--cyan-bright);
+    font-size: 13.5px;
+    font-weight: 600;
+  }
+  .interest-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 22px;
+  }
+  .interest-chip { position: relative; cursor: pointer; }
+  .interest-chip input { position: absolute; opacity: 0; pointer-events: none; }
+  .interest-chip span {
+    display: inline-block;
+    padding: 9px 14px;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: rgba(255, 255, 255, 0.04);
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--ink);
+  }
+  .interest-chip input:checked + span {
+    background: var(--cyan-soft);
+    border-color: var(--cyan);
+    color: var(--cyan-bright);
+    font-weight: 700;
+  }
+  .field-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+    margin-bottom: 16px;
+  }
+  .field {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--muted);
+  }
+  .field input,
+  .field textarea {
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 12px 14px;
+    color: var(--ink);
+    font-size: 14.5px;
+    font-family: inherit;
+    resize: vertical;
+  }
+  .field input:focus,
+  .field textarea:focus {
+    outline: none;
+    border-color: var(--cyan);
+  }
+  .field-full { margin-bottom: 18px; }
+  .cta-actions {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+  .cta-confirmation {
+    padding: 20px;
+    border-radius: 16px;
+    background: rgba(0, 176, 240, 0.1);
+    border: 1px solid rgba(56, 198, 255, 0.35);
+  }
+  .form-error {
+    color: #ff8e7a;
+    font-size: 13.5px;
+    margin: 0 0 14px;
+  }
+
+  /* Phone & Tablet responsive layout */
+  @media (max-width: 959px) {
+    .site-header { padding: calc(12px + env(safe-area-inset-top)) 14px 12px; }
+    .brand img { height: 20px; }
+    .header-right { gap: 6px; }
+    .btn { padding: 7px 12px; font-size: 12.5px; }
+    .cinema-frame { width: 100vw; height: 100dvh; aspect-ratio: auto; box-shadow: none; }
+
+    .solution-callout {
+      left: 16px;
+      right: 16px;
+      top: clamp(68px, 9.5vh, 96px);
+      width: auto;
+      min-width: 0;
+      padding: 13px 15px;
+      transform: none;
+      text-align: left;
+    }
+    .solution-callout.hidden-card { transform: translateY(10px); }
+    .solution-title { font-size: clamp(22px, 6vw, 28px); }
+    .solution-copy { font-size: 13.5px; margin-top: 6px; }
+
+    .field-row { grid-template-columns: 1fr; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    .product-marker .ring { animation: none; }
+    .product-marker,
+    .tour-poster,
+    .lighting-still,
+    .finale-vignette,
+    .switch-hotspot,
+    .switch-prompt,
+    .solution-callout,
+    .hero-caption,
+    .finale-caption,
+    .rear-switch {
+      transition: none !important;
+    }
+  }
+</style>
+</head>
+<body>
+
+<header class="site-header">
+  <a class="brand" href="#start" aria-label="Smart World, back to start">
+    <img src="logo.svg" alt="Smart World" width="140" height="24" />
+  </a>
+  <div class="header-right">
+    <a class="btn primary" href="#contact" id="header-contact-btn">Contact</a>
+  </div>
+</header>
+
+<main id="start">
+  <div class="scroll-track" id="scroll-track">
+    <section class="stage" id="stage" aria-label="Smart World home tour" data-lighting="ambient" data-stop="tour">
+      <div class="cinema-frame" id="cinema-frame">
+        <video
+          id="tour-video"
+          class="tour-video"
+          src="smartworld-tour-v6-scrub.mp4"
+          muted
+          playsinline
+          preload="auto"
+          aria-label="Continuous 43-second Smart World home tour"
+        ></video>
+        <img id="tour-poster" class="tour-poster" src="poster.jpg" alt="Smart World front of house at twilight" />
+        <img id="still-switch" class="lighting-still" src="stills/A-r0526-ambient.webp" alt="" aria-hidden="true" />
+        <img id="still-pool" class="lighting-still" src="stills/B-r1030-ambient.webp" alt="" aria-hidden="true" />
+        <div class="scrim" aria-hidden="true"></div>
+        <div class="finale-vignette" id="finale-vignette" aria-hidden="true"></div>
+
+        <!-- Exact 1:1 wall-switch tap targets synced to switch-targets.json -->
+        <div class="media-overlay" id="media-overlay" role="group" aria-label="Wall switch lighting modes">
+          <button type="button" class="switch-hotspot" data-switch-mode="ambient" aria-pressed="true">
+            <span class="sr-only">Ambient lighting</span>
+          </button>
+          <button type="button" class="switch-hotspot" data-switch-mode="bright" aria-pressed="false">
+            <span class="sr-only">Bright lighting</span>
+          </button>
+          <button type="button" class="switch-hotspot" data-switch-mode="eco" aria-pressed="false">
+            <span class="sr-only">Eco lighting</span>
+          </button>
+          <button type="button" class="switch-hotspot" data-switch-mode="off" aria-pressed="false">
+            <span class="sr-only">Off lighting</span>
+          </button>
+          <div class="product-marker" id="product-marker" aria-hidden="true">
+            <span class="ring"></span>
+            <span class="dot"></span>
+          </div>
+        </div>
+
+        <!-- Subtle prompt at the wall-switch stop -->
+        <div class="switch-prompt is-hidden" id="switch-prompt" aria-live="polite">
+          <span>Tap the wall switch · Mode: <strong id="switch-mode-label">Ambient</strong></span>
+        </div>
+
+        <!-- Compact 4-mode switch at the Rear-House Finale -->
+        <aside class="rear-switch is-hidden-dock" id="rear-switch" aria-label="Rear house lighting controls">
+          <div class="rear-switch-head">
+            <strong>Lighting Mode</strong>
+            <span id="rear-mode-label">Ambient · 24°C</span>
+          </div>
+          <div class="rear-switch-grid" role="group" aria-label="Select lighting mode">
+            <button type="button" class="compact-mode-btn" data-rear-mode="ambient" aria-pressed="true">Ambient</button>
+            <button type="button" class="compact-mode-btn" data-rear-mode="bright" aria-pressed="false">Bright</button>
+            <button type="button" class="compact-mode-btn" data-rear-mode="eco" aria-pressed="false">Eco</button>
+            <button type="button" class="compact-mode-btn" data-rear-mode="off" aria-pressed="false">Off</button>
+          </div>
+          <p class="rear-switch-note" id="rear-switch-note"><strong>Ambient:</strong> warm indoor glow and soft pool lighting.</p>
+          <div class="rear-devices" role="group" aria-label="Home device controls">
+            <button type="button" class="dev-chip" data-toggle="geyser" aria-pressed="false">Geyser <span data-state="geyser">Off</span></button>
+            <button type="button" class="dev-chip" data-toggle="water" aria-pressed="false">Water Pump <span data-state="water">Tank 82%</span></button>
+            <button type="button" class="dev-chip" data-toggle="curtains" aria-pressed="false">Curtains <span data-state="curtains">Closed</span></button>
+            <button type="button" class="dev-chip" data-toggle="gate" aria-pressed="false">Gate <span data-state="gate">Closed</span></button>
+            <button type="button" class="dev-chip" data-toggle="lock" aria-pressed="true">Door <span data-state="lock">Locked</span></button>
+            <button type="button" class="dev-chip" data-toggle="pool" aria-pressed="true">Pool <span data-state="pool">Soft</span></button>
+            <button type="button" class="dev-chip" data-toggle="solar" aria-pressed="true">Solar <span data-state="solar">4.2 kW</span></button>
+          </div>
+        </aside>
+      </div>
+
+      <!-- Opening Hero (0s): clean front-of-house view, no lighting panel -->
+      <div class="hero-caption" id="hero-caption">
+        <h1>Come home to <span>smart living.</span></h1>
+        <p>Lighting, security, and climate designed around your home.</p>
+      </div>
+
+      <!-- Rear-House Finale headline (42.92s) -->
+      <div class="finale-caption is-hidden" id="finale-caption">
+        <h2>Every room. <span>One touch.</span></h2>
+        <p>Test the four lighting scenes on the house and pool below.</p>
+      </div>
+
+      <!-- Synced tour callouts with frosted card backdrop -->
+      <aside class="solution-callout hidden-card" id="solution-callout" aria-live="polite">
+        <p class="solution-tag" id="sol-tag"></p>
+        <h2 class="solution-title" id="sol-title"></h2>
+        <p class="solution-copy" id="sol-copy"></p>
+      </aside>
+    </section>
+  </div>
+
+  <!-- Contact Form Section -->
+  <section id="contact" class="contact-section" aria-labelledby="cta-title">
+    <div class="savings-banner" aria-label="Estimated electricity bill savings">
+      <div class="savings-top">
+        <span class="savings-stat">Save up to 15%</span>
+        <span class="savings-text">on your monthly electricity bill with scheduled AC, smart geyser &amp; water-pump timers, and one-tap Eco lighting.</span>
+      </div>
+      <p class="savings-footnote">*Based on ENERGY STAR &amp; U.S. DOE residential automation benchmarks (8–10% cooling/heating + 5–10% standby power savings) and South Asian IoT home-energy studies (10–15%+). Actual savings vary by home size and usage.</p>
+    </div>
+
+    <div class="contact-card">
+      <h2 id="cta-title">Get smart <span>home automation.</span></h2>
+      <p class="cta-sub">Pick what you want in your house and leave your details. Our Karachi team reaches out on WhatsApp within 3 to 4 hours.</p>
+      <form id="inquiry-form" novalidate>
+        <div class="cta-group-head">
+          <span>What are you interested in?</span>
+          <button type="button" class="select-all" id="select-all-btn">Select all</button>
+        </div>
+        <div class="interest-grid" role="group" aria-label="Smart home solutions">
+          <label class="interest-chip"><input type="checkbox" name="interest" value="Security &amp; Cameras"><span>Security &amp; Cameras</span></label>
+          <label class="interest-chip"><input type="checkbox" name="interest" value="Smart Locks"><span>Smart Locks</span></label>
+          <label class="interest-chip"><input type="checkbox" name="interest" value="Lighting &amp; Switches"><span>Lighting &amp; Switches</span></label>
+          <label class="interest-chip"><input type="checkbox" name="interest" value="Motorized Curtains"><span>Motorized Curtains</span></label>
+          <label class="interest-chip"><input type="checkbox" name="interest" value="Climate &amp; AC"><span>Climate &amp; AC</span></label>
+          <label class="interest-chip"><input type="checkbox" name="interest" value="Pool &amp; Outdoor"><span>Pool &amp; Outdoor</span></label>
+          <label class="interest-chip"><input type="checkbox" name="interest" value="Geyser, Water &amp; Solar"><span>Geyser, Water &amp; Solar</span></label>
+        </div>
+        <div class="field-row">
+          <label class="field">
+            <span>Your name</span>
+            <input type="text" name="name" placeholder="e.g. Bilal Ahmed" required />
+          </label>
+          <label class="field">
+            <span>WhatsApp / Phone number</span>
+            <input type="tel" name="phone" placeholder="e.g. 0300 1234567" required />
+          </label>
+        </div>
+        <label class="field field-full">
+          <span>Message (optional)</span>
+          <textarea name="message" rows="3" placeholder="Tell us about your home size, new build or existing house, or any questions..."></textarea>
+        </label>
+        <p class="form-error" id="form-error" role="alert" hidden></p>
+        <div class="cta-actions">
+          <button type="submit" class="btn primary">Send via WhatsApp</button>
+        </div>
+      </form>
+      <div class="cta-confirmation" id="cta-confirmation" hidden role="status">
+        <h3 style="margin:0 0 6px;font-size:20px;">Thank you, <span id="confirm-name"></span>.</h3>
+        <p style="margin:0 0 8px;color:var(--muted);">Local preview only — in production this sends your request to Smart World WhatsApp for <strong id="confirm-phone" style="color:var(--ink);"></strong>.</p>
+        <p style="margin:0 0 8px;font-size:13.5px;">Selected: <span id="confirm-items"></span></p>
+        <p id="confirm-msg-wrap" style="margin:0 0 14px;font-size:13.5px;color:var(--muted);" hidden>Note: <span id="confirm-msg" style="color:var(--ink);"></span></p>
+        <div class="cta-actions">
+          <button type="button" class="btn" id="edit-inquiry-btn">Edit selection</button>
+          <button type="button" class="btn primary" id="btn-back-top">Back to tour</button>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<div class="progress-hairline" aria-hidden="true">
+  <div class="progress-fill" id="progress-fill"></div>
+</div>
+
+<script>
+(() => {
+  // Exact v6 Blender tour timing (24 fps, 1032 frames = 43.000s)
+  const SWITCH_TIME = 526 / 24;   // 21.916667 s
+  const POOL_TIME   = 1030 / 24;  // 42.916667 s
+  const MEDIA_W = 720;
+  const MEDIA_H = 1280;
+
+  // Embedded fallback matching stills/switch-targets.json (also refreshed via fetch when served)
+  let SWITCH_TARGETS = {
+    ambient: { top_left: [0.379311, 0.403953], bottom_right: [0.558322, 0.450792] },
+    bright:  { top_left: [0.380018, 0.452973], bottom_right: [0.557980, 0.499251] },
+    eco:     { top_left: [0.380717, 0.501393], bottom_right: [0.557642, 0.547162] },
+    off:     { top_left: [0.381408, 0.549240], bottom_right: [0.557308, 0.594521] }
+  };
+
+  const MODE_LABEL = {
+    ambient: 'Ambient',
+    bright: 'Bright',
+    eco: 'Eco',
+    off: 'Off'
+  };
+
+  const REAR_NOTES = {
+    ambient: '<strong>Ambient:</strong> warm indoor glow and soft pool lighting.',
+    bright:  '<strong>Bright:</strong> full architectural, terrace, and pool lighting.',
+    eco:     '<strong>Eco:</strong> essential pathway glow, pool lights off — helps save up to 15% on bills.',
+    off:     '<strong>Off:</strong> house and pool lights off under moonlight.'
+  };
+
+  const CALLOUTS = [
+    { from: 2.3,  to: 4.6,  tag: 'Smart Intercom',    pin: [0.34, 0.55], title: 'See who’s <span>at the gate.</span>', copy: 'Answer visitors from anywhere before unlocking your entrance.' },
+    { from: 5.0,  to: 8.3,  tag: 'Motorized Gate',    pin: [0.46, 0.52], title: 'Gates open <span>as you arrive.</span>', copy: 'Hands-free arrival from your phone or car, no waiting outside.' },
+    { from: 9.5,  to: 12.6, tag: 'Smart Door Lock',   pin: [0.48, 0.50], title: 'Step in, <span>key-free.</span>', copy: 'Unlock by face, fingerprint, PIN, or one phone tap.' },
+    { from: 15.5, to: 18.6, tag: 'Curtains & Fan',    pin: [0.42, 0.42], title: 'Daylight &amp; comfort <span>on schedule.</span>', copy: 'Motorized curtains and smart ceiling fans adjust automatically through the day.' },
+    { from: 20.6, to: 22.8, tag: 'Wall Switch',       pin: null,         title: 'Light for <span>every mood.</span>', copy: 'Tap Ambient, Bright, Eco, or Off directly on the wall switch.' },
+    { from: 29.5, to: 32.6, tag: 'Bedroom Climate',   pin: [0.50, 0.48], title: 'Cool before <span>you walk in.</span>', copy: 'Set bedroom lights and AC to your comfort before you step in.' },
+    { from: 34.8, to: 39.2, tag: 'Pool & Outdoor',    pin: [0.52, 0.56], title: 'Evenings <span>lit right.</span>', copy: 'Control pool and garden lights effortlessly from inside or away.' }
+  ];
+
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const track = document.getElementById('scroll-track');
+  const stage = document.getElementById('stage');
+  const cinemaFrame = document.getElementById('cinema-frame');
+  const video = document.getElementById('tour-video');
+  const poster = document.getElementById('tour-poster');
+  const stillSwitch = document.getElementById('still-switch');
+  const stillPool = document.getElementById('still-pool');
+  const finaleVignette = document.getElementById('finale-vignette');
+  const mediaOverlay = document.getElementById('media-overlay');
+  const productMarker = document.getElementById('product-marker');
+  const switchPrompt = document.getElementById('switch-prompt');
+  const switchModeLabel = document.getElementById('switch-mode-label');
+  const rearSwitch = document.getElementById('rear-switch');
+  const rearModeLabel = document.getElementById('rear-mode-label');
+  const rearSwitchNote = document.getElementById('rear-switch-note');
+  const heroCap = document.getElementById('hero-caption');
+  const finaleCap = document.getElementById('finale-caption');
+  const callout = document.getElementById('solution-callout');
+  const solTag = document.getElementById('sol-tag');
+  const solTitle = document.getElementById('sol-title');
+  const solCopy = document.getElementById('sol-copy');
+  const progressFill = document.getElementById('progress-fill');
+  const btnBackTop = document.getElementById('btn-back-top');
+
+  // Preload all 8 lighting WebP stills so mode taps are instant
+  ['ambient', 'bright', 'eco', 'off'].forEach(mode => {
+    ['A-r0526', 'B-r1030'].forEach(prefix => {
+      const im = new Image();
+      im.src = `stills/${prefix}-${mode}.webp`;
+    });
+  });
+
+  // Load switch-targets.json dynamically if served over HTTP
+  fetch('stills/switch-targets.json')
+    .then(r => r.ok ? r.json() : null)
+    .then(data => {
+      if (data && data.keys) {
+        SWITCH_TARGETS = data.keys;
+        layoutSwitchHotspots();
+      }
+    })
+    .catch(() => {});
+
+  // Position .media-overlay to match the exact object-fit: cover rectangle of 720x1280 media
+  function layoutSwitchHotspots() {
+    const fw = cinemaFrame.clientWidth;
+    const fh = cinemaFrame.clientHeight;
+    if (!fw || !fh) return;
+    const scale = Math.max(fw / MEDIA_W, fh / MEDIA_H);
+    const rw = MEDIA_W * scale;
+    const rh = MEDIA_H * scale;
+    const ox = (fw - rw) / 2;
+    const oy = (fh - rh) / 2;
+
+    mediaOverlay.style.left = `${ox}px`;
+    mediaOverlay.style.top = `${oy}px`;
+    mediaOverlay.style.width = `${rw}px`;
+    mediaOverlay.style.height = `${rh}px`;
+
+    mediaOverlay.querySelectorAll('[data-switch-mode]').forEach(btn => {
+      const key = btn.dataset.switchMode;
+      const box = SWITCH_TARGETS[key];
+      if (!box) return;
+      const [x1, y1] = box.top_left;
+      const [x2, y2] = box.bottom_right;
+      // Keep a tiny 1px vertical breathing gap so adjacent buttons never overlap on small phones
+      btn.style.left = `${(x1 * 100).toFixed(4)}%`;
+      btn.style.top = `calc(${(y1 * 100).toFixed(4)}% + 1px)`;
+      btn.style.width = `${((x2 - x1) * 100).toFixed(4)}%`;
+      btn.style.height = `calc(${((y2 - y1) * 100).toFixed(4)}% - 2px)`;
+    });
+  }
+
+  // Keep poster visible only until video decodes first frame (prevents flicker during scrubbing)
+  let videoReady = false;
+  function markVideoReady() {
+    if (videoReady) return;
+    videoReady = true;
+    poster.classList.add('is-ready');
+    applyVideoSeek(targetTime, true);
+  }
+  video.addEventListener('loadeddata', markVideoReady, { once: true });
+  video.addEventListener('canplay', markVideoReady, { once: true });
+  if (video.readyState >= 2) markVideoReady();
+
+  // Chase-the-latest-target video scrubbing (never skips updates while seeking)
+  let targetTime = 0;
+  let lastDesiredTime = -1;
+  function applyVideoSeek(sec, force = false) {
+    targetTime = Math.max(0, Math.min(POOL_TIME, sec));
+    if (!videoReady && video.readyState < 1) return;
+    if (video.seeking) return;
+    if (force || Math.abs(video.currentTime - targetTime) > 0.015) {
+      lastDesiredTime = targetTime;
+      try {
+        video.currentTime = targetTime;
+      } catch (_) {}
+    }
+  }
+  video.addEventListener('seeked', () => {
+    if (Math.abs(video.currentTime - targetTime) > 0.02 && Math.abs(lastDesiredTime - targetTime) > 0.005) {
+      applyVideoSeek(targetTime);
+    }
+  });
+
+  // Piecewise scroll mapping:
+  // 0.00 -> 0.44: 0.00s -> 21.917s (Frame 526)
+  // 0.44 -> 0.56: dwell on Frame 526 (Wall Switch)
+  // 0.56 -> 0.90: 21.917s -> 42.917s (Frame 1030)
+  // 0.90 -> 1.00: dwell on Frame 1030 (Rear-House Finale)
+  function scrollFracToState(frac) {
+    const f = Math.max(0, Math.min(1, frac));
+    if (f < 0.44) {
+      return { time: (f / 0.44) * SWITCH_TIME, stop: 'tour' };
+    }
+    if (f <= 0.56) {
+      return { time: SWITCH_TIME, stop: 'switch' };
+    }
+    if (f < 0.90) {
+      const t = (f - 0.56) / 0.34;
+      return { time: SWITCH_TIME + t * (POOL_TIME - SWITCH_TIME), stop: 'tour' };
+    }
+    return { time: POOL_TIME, stop: 'finale' };
+  }
+
+  let switchMode = 'ambient';
+  let rearMode = 'ambient';
+  let activeStop = 'tour';
+
+  function setSwitchMode(mode) {
+    switchMode = mode;
+    stage.dataset.lighting = mode;
+    switchModeLabel.textContent = MODE_LABEL[mode];
+    mediaOverlay.querySelectorAll('[data-switch-mode]').forEach(btn => {
+      btn.setAttribute('aria-pressed', String(btn.dataset.switchMode === mode));
+    });
+    const src = `stills/A-r0526-${mode}.webp`;
+    if (!stillSwitch.src.endsWith(src)) stillSwitch.src = src;
+    updateLightingLayers();
+  }
+
+  function setRearMode(mode) {
+    rearMode = mode;
+    stage.dataset.lighting = mode;
+    rearModeLabel.textContent = `${MODE_LABEL[mode]} · 24°C`;
+    rearSwitchNote.innerHTML = REAR_NOTES[mode];
+    rearSwitch.querySelectorAll('[data-rear-mode]').forEach(btn => {
+      btn.setAttribute('aria-pressed', String(btn.dataset.rearMode === mode));
+    });
+    const poolBtn = rearSwitch.querySelector('[data-toggle="pool"]');
+    if (poolBtn) {
+      const poolOn = mode === 'ambient' || mode === 'bright';
+      poolBtn.setAttribute('aria-pressed', String(poolOn));
+      const sp = poolBtn.querySelector('[data-state="pool"]');
+      if (sp) sp.textContent = mode === 'bright' ? 'Full' : (mode === 'ambient' ? 'Soft' : 'Off');
+    }
+    const src = `stills/B-r1030-${mode}.webp`;
+    if (!stillPool.src.endsWith(src)) stillPool.src = src;
+    updateLightingLayers();
+  }
+
+  const DEV_LABELS = {
+    geyser:   ['Off', 'Heating'],
+    water:    ['Tank 82%', 'Pump on'],
+    curtains: ['Closed', 'Open'],
+    gate:     ['Closed', 'Open'],
+    lock:     ['Unlocked', 'Locked'],
+    pool:     ['Off', 'On'],
+    solar:    ['Grid', '4.2 kW']
+  };
+  rearSwitch.querySelectorAll('[data-toggle]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const key = btn.dataset.toggle;
+      const next = btn.getAttribute('aria-pressed') !== 'true';
+      btn.setAttribute('aria-pressed', String(next));
+      const span = btn.querySelector(`[data-state="${key}"]`);
+      if (span && DEV_LABELS[key]) span.textContent = DEV_LABELS[key][next ? 1 : 0];
+    });
+  });
+
+  function updateLightingLayers() {
+    // At the wall switch stop, show the matched WebP still when non-ambient (or fade out smoothly on scroll)
+    const showSwitchStill = activeStop === 'switch' && switchMode !== 'ambient';
+    stillSwitch.style.opacity = showSwitchStill ? '1' : '0';
+
+    // At the rear finale stop, show the matched WebP still when non-ambient (or fade out smoothly on scroll up)
+    const showPoolStill = activeStop === 'finale' && rearMode !== 'ambient';
+    stillPool.style.opacity = showPoolStill ? '1' : '0';
+  }
+
+  mediaOverlay.querySelectorAll('[data-switch-mode]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      setSwitchMode(btn.dataset.switchMode);
+    });
+  });
+
+  rearSwitch.querySelectorAll('[data-rear-mode]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      setRearMode(btn.dataset.rearMode);
+    });
+  });
+
+  function trackMax() {
+    return Math.max(1, track.offsetHeight - window.innerHeight);
+  }
+
+  function renderScroll() {
+    const maxY = trackMax();
+    const rawFrac = window.scrollY / maxY;
+    const clampedFrac = Math.max(0, Math.min(1, rawFrac));
+    const inContact = window.scrollY > maxY + 40;
+
+    const { time, stop } = scrollFracToState(clampedFrac);
+
+    // Smooth auto-reset back to Ambient whenever scrolling away from a lighting stop
+    if (activeStop === 'switch' && stop !== 'switch' && switchMode !== 'ambient') {
+      setSwitchMode('ambient');
+    }
+    if (activeStop === 'finale' && stop !== 'finale' && rearMode !== 'ambient') {
+      setRearMode('ambient');
+    }
+
+    activeStop = stop;
+    stage.dataset.stop = stop;
+
+    applyVideoSeek(time);
+    updateLightingLayers();
+
+    // Opening Hero (0s): visible only at the start; no lighting panel
+    heroCap.classList.toggle('is-hidden', time > 1.35);
+
+    // Middle Wall Switch stop (21.917s)
+    const atSwitch = stop === 'switch' && !inContact;
+    mediaOverlay.classList.toggle('is-active', atSwitch);
+    switchPrompt.classList.toggle('is-hidden', !atSwitch);
+
+    // Rear-House Finale (42.917s): compact switch + subtle edge darkening
+    const atFinale = stop === 'finale' && !inContact;
+    finaleCap.classList.toggle('is-hidden', !atFinale);
+    finaleVignette.classList.toggle('is-visible', atFinale);
+    rearSwitch.classList.toggle('is-hidden-dock', !atFinale);
+
+    // Synced tour callouts + on-product marker (hidden during Hero and Finale)
+    const hit = !atFinale && time > 1.5
+      ? CALLOUTS.find(c => time >= c.from && time <= c.to)
+      : null;
+    if (hit) {
+      solTag.textContent = hit.tag;
+      solTitle.innerHTML = hit.title;
+      solCopy.textContent = hit.copy;
+      callout.classList.remove('hidden-card');
+      if (hit.pin && !inContact) {
+        productMarker.style.left = `${(hit.pin[0] * 100).toFixed(2)}%`;
+        productMarker.style.top = `${(hit.pin[1] * 100).toFixed(2)}%`;
+        productMarker.classList.add('is-visible');
+      } else {
+        productMarker.classList.remove('is-visible');
+      }
+    } else {
+      callout.classList.add('hidden-card');
+      productMarker.classList.remove('is-visible');
+    }
+
+    progressFill.style.width = `${(clampedFrac * 100).toFixed(2)}%`;
+  }
+
+  window.addEventListener('scroll', renderScroll, { passive: true });
+  window.addEventListener('resize', () => {
+    layoutSwitchHotspots();
+    renderScroll();
+  });
+
+  btnBackTop.addEventListener('click', () => {
+    window.scrollTo({ top: 0, behavior: reducedMotion ? 'auto' : 'smooth' });
+  });
+
+  // Consultation form handling
+  const form = document.getElementById('inquiry-form');
+  const err = document.getElementById('form-error');
+  const conf = document.getElementById('cta-confirmation');
+  const selectAllBtn = document.getElementById('select-all-btn');
+
+  selectAllBtn.addEventListener('click', () => {
+    const boxes = [...form.querySelectorAll('input[name="interest"]')];
+    const allChecked = boxes.every(b => b.checked);
+    boxes.forEach(b => { b.checked = !allChecked; });
+    selectAllBtn.textContent = allChecked ? 'Select all' : 'Clear all';
+  });
+
+  form.addEventListener('submit', e => {
+    e.preventDefault();
+    const name = form.elements.name.value.trim();
+    const phone = form.elements.phone.value.trim();
+    const msg = form.elements.message.value.trim();
+    if (!name || !phone) {
+      err.textContent = 'Please enter your name and WhatsApp / phone number.';
+      err.hidden = false;
+      return;
+    }
+    err.hidden = true;
+    const picked = [...form.querySelectorAll('input[name="interest"]:checked')].map(b => b.value);
+    document.getElementById('confirm-name').textContent = name;
+    document.getElementById('confirm-phone').textContent = phone;
+    document.getElementById('confirm-items').textContent = picked.length ? picked.join(', ') : 'General Smart Home Consultation';
+    const msgWrap = document.getElementById('confirm-msg-wrap');
+    if (msg) {
+      document.getElementById('confirm-msg').textContent = msg;
+      msgWrap.hidden = false;
+    } else {
+      msgWrap.hidden = true;
+    }
+    form.hidden = true;
+    conf.hidden = false;
+  });
+
+  document.getElementById('edit-inquiry-btn').addEventListener('click', () => {
+    conf.hidden = true;
+    form.hidden = false;
+  });
+
+  // Expose helper for browser verification scripts
+  window.__smartworld = {
+    trackMax,
+    scrollToFrac(frac) {
+      window.scrollTo({ top: frac * trackMax(), behavior: 'instant' });
+      renderScroll();
+    },
+    getState() {
+      return {
+        scrollY: window.scrollY,
+        trackMax: trackMax(),
+        videoTime: video.currentTime,
+        targetTime,
+        videoReady,
+        activeStop,
+        switchMode,
+        rearMode
+      };
+    }
+  };
+
+  layoutSwitchHotspots();
+  renderScroll();
+})();
+</script>
+</body>
+</html>

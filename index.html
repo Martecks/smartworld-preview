@@ -820,18 +820,14 @@
   <div class="scroll-track" id="scroll-track">
     <section class="stage" id="stage" aria-label="Smart World home tour" data-lighting="ambient" data-stop="tour">
       <div class="cinema-frame" id="cinema-frame">
-        <video
-          id="tour-video"
+        <canvas
+          id="tour-canvas"
           class="tour-video"
-          src="smartworld-tour-v6-scrub.mp4"
-          autoplay
-          muted
-          playsinline
-          webkit-playsinline
-          preload="auto"
+          width="540"
+          height="960"
+          role="img"
           aria-label="Continuous 43-second Smart World home tour"
-        ></video>
-        <canvas id="swap-freeze" class="swap-freeze" aria-hidden="true"></canvas>
+        ></canvas>
         <img id="tour-poster" class="tour-poster" src="poster.jpg" alt="Smart World front of house at twilight" />
         <img id="still-switch" class="lighting-still" src="stills/A-r0526-ambient.webp" alt="" aria-hidden="true" />
         <img id="still-pool" class="lighting-still" src="stills/B-r1030-ambient.webp" alt="" aria-hidden="true" />
@@ -1021,8 +1017,8 @@
   const track = document.getElementById('scroll-track');
   const stage = document.getElementById('stage');
   const cinemaFrame = document.getElementById('cinema-frame');
-  const video = document.getElementById('tour-video');
-  const swapFreeze = document.getElementById('swap-freeze');
+  const tourCanvas = document.getElementById('tour-canvas');
+  const tourCtx = tourCanvas.getContext('2d');
   const poster = document.getElementById('tour-poster');
   const tourLoader = document.getElementById('tour-loader');
   const tourLoaderText = document.getElementById('tour-loader-text');
@@ -1094,105 +1090,119 @@
     });
   }
 
-  // Mobile / iOS-safe video priming and stall-proof scrubbing (single network stream, no competing downloads)
-  video.muted = true;
-  video.playsInline = true;
-  video.setAttribute('playsinline', '');
-  video.setAttribute('webkit-playsinline', '');
+  // Progressive 215-frame canvas scrubber (works on iOS Safari, WhatsApp in-app browser, Android & Desktop with zero video-seeking stalls)
+  const TOTAL_FRAMES = 215;
+  const TOUR_FPS = 5;
+  const frames = new Array(TOTAL_FRAMES).fill(null);
+  const frameRequested = new Uint8Array(TOTAL_FRAMES);
+  const frameLoaded = new Uint8Array(TOTAL_FRAMES);
 
   let videoReady = false;
-  let videoUnlocked = false;
   let targetTime = 0;
-  let lastDesiredTime = -1;
-  let seekStartedAt = 0;
-  let seekRaf = 0;
+  let targetFrameIdx = 0;
+  let renderedFrameIdx = -1;
+  let renderedTime = 0;
+  let loadedCount = 0;
+  let activeFetches = 0;
+  const MAX_CONCURRENT = 6;
+  const priorityQueue = [];
+  const bgQueue = [];
 
-  function markVideoReady() {
+  // Build 3-pass progressive queue: coarse every-8th frames first (~800 KB), then every-2nd, then remaining
+  const seen = new Uint8Array(TOTAL_FRAMES);
+  const addBg = idx => {
+    if (idx < 0 || idx >= TOTAL_FRAMES || seen[idx]) return;
+    seen[idx] = 1;
+    bgQueue.push(idx);
+  };
+  addBg(0);
+  addBg(TOTAL_FRAMES - 1);
+  for (let i = 0; i < TOTAL_FRAMES; i += 8) addBg(i);
+  for (let i = 4; i < TOTAL_FRAMES; i += 8) addBg(i);
+  for (let i = 2; i < TOTAL_FRAMES; i += 4) addBg(i);
+  for (let i = 1; i < TOTAL_FRAMES; i += 2) addBg(i);
+
+  function frameUrl(idx) {
+    return `frames/f${String(idx + 1).padStart(3, '0')}.jpg`;
+  }
+
+  function findNearestLoaded(idx) {
+    if (frameLoaded[idx]) return idx;
+    for (let d = 1; d < TOTAL_FRAMES; d++) {
+      if (idx - d >= 0 && frameLoaded[idx - d]) return idx - d;
+      if (idx + d < TOTAL_FRAMES && frameLoaded[idx + d]) return idx + d;
+    }
+    return -1;
+  }
+
+  function drawFrame(idx) {
+    const drawIdx = findNearestLoaded(idx);
+    if (drawIdx < 0) return;
+    const im = frames[drawIdx];
+    if (!im) return;
+    if (drawIdx !== renderedFrameIdx) {
+      tourCtx.drawImage(im, 0, 0, tourCanvas.width, tourCanvas.height);
+      renderedFrameIdx = drawIdx;
+      renderedTime = Math.min(POOL_TIME, drawIdx / TOUR_FPS);
+    }
     if (!videoReady) {
       videoReady = true;
       poster.classList.add('is-ready');
       tourLoader.classList.add('is-done');
     }
-    if (!video.paused) {
-      try { video.pause(); } catch (_) {}
-    }
-    applyVideoSeek(targetTime, true);
   }
 
-  function primeVideoPlayback() {
-    if (videoUnlocked) return;
-    const p = video.play();
-    if (p && typeof p.then === 'function') {
-      p.then(() => {
-        videoUnlocked = true;
-        try { video.pause(); } catch (_) {}
-        if (video.readyState >= 2) markVideoReady();
-        else applyVideoSeek(targetTime, true);
-      }).catch(() => {});
-    }
-  }
+  function pumpQueue() {
+    while (activeFetches < MAX_CONCURRENT) {
+      let nextIdx = -1;
+      while (priorityQueue.length && nextIdx < 0) {
+        const c = priorityQueue.shift();
+        if (!frameRequested[c]) nextIdx = c;
+      }
+      while (bgQueue.length && nextIdx < 0) {
+        const c = bgQueue.shift();
+        if (!frameRequested[c]) nextIdx = c;
+      }
+      if (nextIdx < 0) break;
 
-  // Prime immediately (for autoplay-allowed browsers) and on first gesture (for iOS Low Power Mode / WhatsApp WebView)
-  primeVideoPlayback();
-  const unlockOnce = () => {
-    primeVideoPlayback();
-    if (videoUnlocked) {
-      window.removeEventListener('touchstart', unlockOnce);
-      window.removeEventListener('pointerdown', unlockOnce);
-      window.removeEventListener('wheel', unlockOnce);
-      window.removeEventListener('scroll', unlockOnce);
-    }
-  };
-  window.addEventListener('touchstart', unlockOnce, { passive: true });
-  window.addEventListener('pointerdown', unlockOnce, { passive: true });
-  window.addEventListener('wheel', unlockOnce, { passive: true });
-  window.addEventListener('scroll', unlockOnce, { passive: true });
-
-  video.addEventListener('playing', () => {
-    videoUnlocked = true;
-    try { video.pause(); } catch (_) {}
-    markVideoReady();
-  });
-  video.addEventListener('loadedmetadata', () => {
-    applyVideoSeek(targetTime, true);
-  });
-  video.addEventListener('loadeddata', markVideoReady);
-  video.addEventListener('canplay', markVideoReady);
-  if (video.readyState >= 2) markVideoReady();
-
-  // Chase-the-latest-target video scrubbing with rAF throttling + stuck-seek watchdog
-  function performSeek(force = false) {
-    seekRaf = 0;
-    if (video.readyState < 1) return;
-    const now = performance.now();
-    if (video.seeking && !force && (now - seekStartedAt) < 350) return;
-    if (force || Math.abs(video.currentTime - targetTime) > 0.015) {
-      lastDesiredTime = targetTime;
-      seekStartedAt = now;
-      try {
-        video.currentTime = targetTime;
-      } catch (_) {}
+      frameRequested[nextIdx] = 1;
+      activeFetches++;
+      const im = new Image();
+      im.decoding = 'async';
+      const idx = nextIdx;
+      im.onload = () => {
+        frames[idx] = im;
+        frameLoaded[idx] = 1;
+        loadedCount++;
+        activeFetches--;
+        if (Math.abs(idx - targetFrameIdx) <= Math.abs(renderedFrameIdx - targetFrameIdx) || renderedFrameIdx < 0) {
+          drawFrame(targetFrameIdx);
+        }
+        pumpQueue();
+      };
+      im.onerror = () => {
+        activeFetches--;
+        pumpQueue();
+      };
+      im.src = frameUrl(idx);
     }
   }
 
-  function applyVideoSeek(sec, force = false) {
+  function applyVideoSeek(sec) {
     targetTime = Math.max(0, Math.min(POOL_TIME, sec));
-    if (video.readyState < 1) return;
-    if (force) {
-      performSeek(true);
-      return;
+    targetFrameIdx = Math.max(0, Math.min(TOTAL_FRAMES - 1, Math.round(targetTime * TOUR_FPS)));
+    // Prioritize current frame and immediate neighbors so jumping anywhere scrubs right away
+    for (const off of [0, 1, -1, 2, -2]) {
+      const n = targetFrameIdx + off;
+      if (n >= 0 && n < TOTAL_FRAMES && !frameRequested[n]) {
+        priorityQueue.unshift(n);
+      }
     }
-    if (!seekRaf) {
-      seekRaf = requestAnimationFrame(() => performSeek(false));
-    }
+    drawFrame(targetFrameIdx);
+    pumpQueue();
   }
 
-  video.addEventListener('seeked', () => {
-    if (!videoReady && video.readyState >= 2) markVideoReady();
-    if (Math.abs(video.currentTime - targetTime) > 0.025 && Math.abs(lastDesiredTime - targetTime) > 0.005) {
-      applyVideoSeek(targetTime, true);
-    }
-  });
+  pumpQueue();
 
   // Piecewise scroll mapping:
   // 0.00 -> 0.44: 0.00s -> 21.917s (Frame 526)
@@ -1270,12 +1280,12 @@
   });
 
   function updateLightingLayers() {
-    // At the wall switch stop, show the matched WebP still when non-ambient (or fade out smoothly on scroll)
-    const showSwitchStill = activeStop === 'switch' && switchMode !== 'ambient';
+    // At the wall switch stop, show the full-res matched WebP still (pixel-aligned to tap targets)
+    const showSwitchStill = activeStop === 'switch';
     stillSwitch.style.opacity = showSwitchStill ? '1' : '0';
 
-    // At the rear finale stop, show the matched WebP still when non-ambient (or fade out smoothly on scroll up)
-    const showPoolStill = activeStop === 'finale' && rearMode !== 'ambient';
+    // At the rear finale stop, show the full-res matched WebP still
+    const showPoolStill = activeStop === 'finale';
     stillPool.style.opacity = showPoolStill ? '1' : '0';
   }
 
@@ -1420,9 +1430,10 @@
       return {
         scrollY: window.scrollY,
         trackMax: trackMax(),
-        videoTime: video.currentTime,
+        videoTime: renderedTime,
         targetTime,
         videoReady,
+        loadedFrames: loadedCount,
         activeStop,
         switchMode,
         rearMode

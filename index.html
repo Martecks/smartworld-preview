@@ -1094,8 +1094,7 @@
     });
   }
 
-  // Mobile / iOS-safe video priming, background blob caching, and stall-proof scrubbing
-  const VIDEO_SRC = 'smartworld-tour-v6-scrub.mp4';
+  // Mobile / iOS-safe video priming and stall-proof scrubbing (single network stream, no competing downloads)
   video.muted = true;
   video.playsInline = true;
   video.setAttribute('playsinline', '');
@@ -1103,7 +1102,6 @@
 
   let videoReady = false;
   let videoUnlocked = false;
-  let blobReady = false;
   let targetTime = 0;
   let lastDesiredTime = -1;
   let seekStartedAt = 0;
@@ -1115,7 +1113,6 @@
       poster.classList.add('is-ready');
       tourLoader.classList.add('is-done');
     }
-    swapFreeze.classList.remove('is-active');
     if (!video.paused) {
       try { video.pause(); } catch (_) {}
     }
@@ -1192,72 +1189,10 @@
 
   video.addEventListener('seeked', () => {
     if (!videoReady && video.readyState >= 2) markVideoReady();
-    if (swapFreeze.classList.contains('is-active')) {
-      swapFreeze.classList.remove('is-active');
-    }
     if (Math.abs(video.currentTime - targetTime) > 0.025 && Math.abs(lastDesiredTime - targetTime) > 0.005) {
       applyVideoSeek(targetTime, true);
     }
   });
-
-  // Prefetch the compact 11 MB tour into a local Blob URL so every scroll frame scrubs from RAM with zero network stalls
-  if (typeof fetch === 'function' && window.URL && typeof URL.createObjectURL === 'function') {
-    fetch(VIDEO_SRC)
-      .then(async res => {
-        if (!res.ok) throw new Error('video fetch failed');
-        const total = Number(res.headers.get('content-length')) || 0;
-        if (!res.body || !total) {
-          return res.blob();
-        }
-        const reader = res.body.getReader();
-        const chunks = [];
-        let received = 0;
-        while (true) {
-          const { done, value } = await reader.read();
-          if (done) break;
-          chunks.push(value);
-          received += value.byteLength;
-          if (!videoReady) {
-            const pct = Math.min(99, Math.round((received / total) * 100));
-            tourLoaderText.textContent = `Loading tour… ${pct}%`;
-          }
-        }
-        return new Blob(chunks, { type: 'video/mp4' });
-      })
-      .then(blob => {
-        const blobUrl = URL.createObjectURL(blob);
-        blobReady = true;
-        // Freeze the current frame onto the canvas so swapping src to RAM is completely seamless
-        if (videoReady && video.videoWidth > 0 && video.videoHeight > 0) {
-          try {
-            swapFreeze.width = video.videoWidth;
-            swapFreeze.height = video.videoHeight;
-            const ctx = swapFreeze.getContext('2d');
-            if (ctx) {
-              ctx.drawImage(video, 0, 0, swapFreeze.width, swapFreeze.height);
-              swapFreeze.classList.add('is-active');
-            }
-          } catch (_) {}
-        }
-        const onBlobMeta = () => {
-          video.removeEventListener('loadedmetadata', onBlobMeta);
-          try { video.pause(); } catch (_) {}
-          applyVideoSeek(targetTime, true);
-          if (video.readyState >= 2) {
-            markVideoReady();
-            setTimeout(() => swapFreeze.classList.remove('is-active'), 80);
-          }
-        };
-        video.removeAttribute('autoplay');
-        video.autoplay = false;
-        video.addEventListener('loadedmetadata', onBlobMeta);
-        video.src = blobUrl;
-        video.load();
-      })
-      .catch(() => {
-        // Direct streaming fallback continues working automatically
-      });
-  }
 
   // Piecewise scroll mapping:
   // 0.00 -> 0.44: 0.00s -> 21.917s (Frame 526)
@@ -1488,7 +1423,6 @@
         videoTime: video.currentTime,
         targetTime,
         videoReady,
-        blobReady,
         activeStop,
         switchMode,
         rearMode

@@ -823,8 +823,8 @@
         <canvas
           id="tour-canvas"
           class="tour-video"
-          width="540"
-          height="960"
+          width="450"
+          height="800"
           role="img"
           aria-label="Continuous 43-second Smart World home tour"
         ></canvas>
@@ -1090,61 +1090,96 @@
     });
   }
 
-  // Progressive 215-frame canvas scrubber (works on iOS Safari, WhatsApp in-app browser, Android & Desktop with zero video-seeking stalls)
-  const TOTAL_FRAMES = 215;
-  const TOUR_FPS = 5;
-  const frames = new Array(TOTAL_FRAMES).fill(null);
-  const frameRequested = new Uint8Array(TOTAL_FRAMES);
-  const frameLoaded = new Uint8Array(TOTAL_FRAMES);
+  // 12 fps WebP Sprite-Sheet Engine + Smooth Scroll Gliding + 60 fps Sub-Frame Cross-Fade Blending
+  // 1 instant 246 KB preview sheet (16 frames across full 43s) + 33 full-density 4x4 sheets (516 frames)
+  const TOTAL_FRAMES = 516;
+  const TOUR_FPS = 12;
+  const CELL_W = 450;
+  const CELL_H = 800;
+  const SHEET_COLS = 4;
+  const CELLS_PER_SHEET = 16;
+  const TOTAL_SHEETS = Math.ceil(TOTAL_FRAMES / CELLS_PER_SHEET); // 33
+
+  let previewImg = null;
+  const sheets = new Array(TOTAL_SHEETS).fill(null);
+  const sheetRequested = new Uint8Array(TOTAL_SHEETS);
+  const sheetLoaded = new Uint8Array(TOTAL_SHEETS);
 
   let videoReady = false;
   let targetTime = 0;
-  let targetFrameIdx = 0;
-  let renderedFrameIdx = -1;
+  let displayTime = 0;
+  let lastDrawnPos = -1;
+  let lastDrawnFull = false;
   let renderedTime = 0;
-  let loadedCount = 0;
+  let loadedSheets = 0;
+  let drawCount = 0;
   let activeFetches = 0;
-  const MAX_CONCURRENT = 6;
-  const priorityQueue = [];
-  const bgQueue = [];
+  const MAX_CONCURRENT = 4;
+  const prioritySheets = [];
+  const bgSheets = [];
+  for (let s = 0; s < TOTAL_SHEETS; s++) bgSheets.push(s);
 
-  // Build 3-pass progressive queue: coarse every-8th frames first (~800 KB), then every-2nd, then remaining
-  const seen = new Uint8Array(TOTAL_FRAMES);
-  const addBg = idx => {
-    if (idx < 0 || idx >= TOTAL_FRAMES || seen[idx]) return;
-    seen[idx] = 1;
-    bgQueue.push(idx);
-  };
-  addBg(0);
-  addBg(TOTAL_FRAMES - 1);
-  for (let i = 0; i < TOTAL_FRAMES; i += 8) addBg(i);
-  for (let i = 4; i < TOTAL_FRAMES; i += 8) addBg(i);
-  for (let i = 2; i < TOTAL_FRAMES; i += 4) addBg(i);
-  for (let i = 1; i < TOTAL_FRAMES; i += 2) addBg(i);
-
-  function frameUrl(idx) {
-    return `frames/f${String(idx + 1).padStart(3, '0')}.jpg`;
+  function drawSheetCell(img, cellIdx, alpha = 1) {
+    const col = cellIdx % SHEET_COLS;
+    const row = Math.floor(cellIdx / SHEET_COLS);
+    tourCtx.globalAlpha = alpha;
+    tourCtx.drawImage(
+      img,
+      col * CELL_W, row * CELL_H, CELL_W, CELL_H,
+      0, 0, tourCanvas.width, tourCanvas.height
+    );
   }
 
-  function findNearestLoaded(idx) {
-    if (frameLoaded[idx]) return idx;
-    for (let d = 1; d < TOTAL_FRAMES; d++) {
-      if (idx - d >= 0 && frameLoaded[idx - d]) return idx - d;
-      if (idx + d < TOTAL_FRAMES && frameLoaded[idx + d]) return idx + d;
+  function renderAtTime(sec, force = false) {
+    const clamped = Math.max(0, Math.min(POOL_TIME, sec));
+    const fPos = Math.min(TOTAL_FRAMES - 1, clamped * TOUR_FPS);
+    const f0 = Math.floor(fPos);
+    const f1 = Math.min(TOTAL_FRAMES - 1, f0 + 1);
+    const frac = fPos - f0;
+
+    const s0 = Math.floor(f0 / CELLS_PER_SHEET);
+    const s1 = Math.floor(f1 / CELLS_PER_SHEET);
+    const hasFull0 = !!sheetLoaded[s0];
+    const hasFull1 = !!sheetLoaded[s1];
+
+    if (!force && hasFull0 === lastDrawnFull && Math.abs(fPos - lastDrawnPos) < 0.015) {
+      return;
     }
-    return -1;
+
+    if (hasFull0) {
+      drawSheetCell(sheets[s0], f0 % CELLS_PER_SHEET, 1);
+      if (hasFull1 && f1 !== f0 && frac > 0.02) {
+        drawSheetCell(sheets[s1], f1 % CELLS_PER_SHEET, frac);
+      }
+      tourCtx.globalAlpha = 1;
+      lastDrawnPos = fPos;
+      lastDrawnFull = true;
+      renderedTime = clamped;
+      drawCount++;
+      markReady();
+      return;
+    }
+
+    // Fallback to instant 16-frame preview sheet while local full sheet loads (with cross-fade)
+    if (previewImg) {
+      const pPos = (fPos / (TOTAL_FRAMES - 1)) * (CELLS_PER_SHEET - 1);
+      const p0 = Math.floor(pPos);
+      const p1 = Math.min(CELLS_PER_SHEET - 1, p0 + 1);
+      const pFrac = pPos - p0;
+      drawSheetCell(previewImg, p0, 1);
+      if (p1 !== p0 && pFrac > 0.02) {
+        drawSheetCell(previewImg, p1, pFrac);
+      }
+      tourCtx.globalAlpha = 1;
+      lastDrawnPos = fPos;
+      lastDrawnFull = false;
+      renderedTime = clamped;
+      drawCount++;
+      markReady();
+    }
   }
 
-  function drawFrame(idx) {
-    const drawIdx = findNearestLoaded(idx);
-    if (drawIdx < 0) return;
-    const im = frames[drawIdx];
-    if (!im) return;
-    if (drawIdx !== renderedFrameIdx) {
-      tourCtx.drawImage(im, 0, 0, tourCanvas.width, tourCanvas.height);
-      renderedFrameIdx = drawIdx;
-      renderedTime = Math.min(POOL_TIME, drawIdx / TOUR_FPS);
-    }
+  function markReady() {
     if (!videoReady) {
       videoReady = true;
       poster.classList.add('is-ready');
@@ -1152,57 +1187,90 @@
     }
   }
 
-  function pumpQueue() {
+  function pumpSheets() {
     while (activeFetches < MAX_CONCURRENT) {
-      let nextIdx = -1;
-      while (priorityQueue.length && nextIdx < 0) {
-        const c = priorityQueue.shift();
-        if (!frameRequested[c]) nextIdx = c;
+      let nextSheet = -1;
+      while (prioritySheets.length && nextSheet < 0) {
+        const c = prioritySheets.shift();
+        if (!sheetRequested[c]) nextSheet = c;
       }
-      while (bgQueue.length && nextIdx < 0) {
-        const c = bgQueue.shift();
-        if (!frameRequested[c]) nextIdx = c;
+      while (bgSheets.length && nextSheet < 0) {
+        const c = bgSheets.shift();
+        if (!sheetRequested[c]) nextSheet = c;
       }
-      if (nextIdx < 0) break;
+      if (nextSheet < 0) break;
 
-      frameRequested[nextIdx] = 1;
+      sheetRequested[nextSheet] = 1;
       activeFetches++;
+      const sIdx = nextSheet;
       const im = new Image();
       im.decoding = 'async';
-      const idx = nextIdx;
       im.onload = () => {
-        frames[idx] = im;
-        frameLoaded[idx] = 1;
-        loadedCount++;
+        sheets[sIdx] = im;
+        sheetLoaded[sIdx] = 1;
+        loadedSheets++;
         activeFetches--;
-        if (Math.abs(idx - targetFrameIdx) <= Math.abs(renderedFrameIdx - targetFrameIdx) || renderedFrameIdx < 0) {
-          drawFrame(targetFrameIdx);
+        const curSheet = Math.floor(Math.min(TOTAL_FRAMES - 1, displayTime * TOUR_FPS) / CELLS_PER_SHEET);
+        if (Math.abs(sIdx - curSheet) <= 1) {
+          renderAtTime(displayTime, true);
         }
-        pumpQueue();
+        pumpSheets();
       };
       im.onerror = () => {
         activeFetches--;
-        pumpQueue();
+        pumpSheets();
       };
-      im.src = frameUrl(idx);
+      im.src = `sheets/s${String(sIdx).padStart(2, '0')}.webp`;
     }
+  }
+
+  // Load instant 246 KB preview sheet FIRST, then stream the 33 full-density sheets
+  const pIm = new Image();
+  pIm.decoding = 'async';
+  pIm.onload = () => {
+    previewImg = pIm;
+    renderAtTime(displayTime, true);
+    pumpSheets();
+  };
+  pIm.onerror = () => {
+    pumpSheets();
+  };
+  pIm.src = 'sheets/preview.webp';
+
+  // Smooth 60 fps scroll-gliding loop (snaps immediately if user prefers reduced motion)
+  let animRunning = false;
+  function tickSmooth() {
+    const diff = targetTime - displayTime;
+    if (reducedMotion || Math.abs(diff) < 0.003) {
+      displayTime = targetTime;
+      renderAtTime(displayTime);
+      animRunning = false;
+      return;
+    }
+    displayTime += diff * 0.18;
+    renderAtTime(displayTime);
+    requestAnimationFrame(tickSmooth);
   }
 
   function applyVideoSeek(sec) {
     targetTime = Math.max(0, Math.min(POOL_TIME, sec));
-    targetFrameIdx = Math.max(0, Math.min(TOTAL_FRAMES - 1, Math.round(targetTime * TOUR_FPS)));
-    // Prioritize current frame and immediate neighbors so jumping anywhere scrubs right away
-    for (const off of [0, 1, -1, 2, -2]) {
-      const n = targetFrameIdx + off;
-      if (n >= 0 && n < TOTAL_FRAMES && !frameRequested[n]) {
-        priorityQueue.unshift(n);
+    const sIdx = Math.floor(Math.min(TOTAL_FRAMES - 1, targetTime * TOUR_FPS) / CELLS_PER_SHEET);
+    for (const off of [0, 1, -1]) {
+      const n = sIdx + off;
+      if (n >= 0 && n < TOTAL_SHEETS && !sheetRequested[n]) {
+        prioritySheets.unshift(n);
       }
     }
-    drawFrame(targetFrameIdx);
-    pumpQueue();
-  }
+    if (previewImg || loadedSheets > 0) pumpSheets();
 
-  pumpQueue();
+    if (reducedMotion) {
+      displayTime = targetTime;
+      renderAtTime(displayTime);
+    } else if (!animRunning) {
+      animRunning = true;
+      requestAnimationFrame(tickSmooth);
+    }
+  }
 
   // Piecewise scroll mapping:
   // 0.00 -> 0.44: 0.00s -> 21.917s (Frame 526)
@@ -1433,7 +1501,9 @@
         videoTime: renderedTime,
         targetTime,
         videoReady,
-        loadedFrames: loadedCount,
+        loadedSheets,
+        totalSheets: TOTAL_SHEETS,
+        drawCount,
         activeStop,
         switchMode,
         rearMode

@@ -1121,7 +1121,11 @@
   }
 
   // Real 24 fps Continuous Drone Video preloaded into RAM (Blob URL) for zero-stall smooth scrubbing
-  const VIDEO_SRC = 'smartworld-tour-v6-24fps.mp4';
+  // On GitHub Pages, load the MP4 via jsDelivr's Cloudflare edge (10x faster in Pakistan than GitHub Pages Fastly)
+  const LOCAL_VIDEO_SRC = 'smartworld-tour-v6-24fps.mp4';
+  const VIDEO_SRC = location.hostname.endsWith('github.io')
+    ? 'https://cdn.jsdelivr.net/gh/Martecks/smartworld-preview@78dc6af/smartworld-tour-v6-24fps.mp4'
+    : LOCAL_VIDEO_SRC;
   video.muted = true;
   video.playsInline = true;
   video.setAttribute('playsinline', '');
@@ -1238,7 +1242,7 @@
 
   // Download the entire 4.0 MB 24 fps drone video into RAM once (100% bandwidth, zero range-request stalls)
   function attachDirectFallback() {
-    video.src = VIDEO_SRC;
+    video.src = LOCAL_VIDEO_SRC;
     video.load();
     primePlayback();
   }
